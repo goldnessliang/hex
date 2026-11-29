@@ -1033,6 +1033,19 @@
       ],
       "summary": "Read who is speaking from Slack huddles to name remote speakers in meeting transcripts",
       "title": "Speaker names"
+    },
+    {
+      "added": "2026-11-27",
+      "group": "models",
+      "groupTitle": "Models",
+      "id": "groq-cloud-transcription",
+      "oses": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "summary": "Send dictation audio to Groq's hosted Whisper model instead of running speech recognition on this computer",
+      "title": "Groq cloud transcription"
     }
   ]
 }
