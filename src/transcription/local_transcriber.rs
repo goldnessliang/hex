@@ -12,6 +12,7 @@ use crate::transcription::gpu_health;
 use crate::transcription::models::{
     TranscriptionModelId, TranscriptionSelection, download_with_progress, model_path, validate,
 };
+use crate::transcription::transcriber::Transcriber;
 use crate::transcription::{pad_gguf_samples, requires_closing_mark, trailing_silence_samples};
 
 /// A word or segment's start and end (ms from the clip's start) and text.
@@ -68,6 +69,13 @@ pub(crate) fn device() -> TranscriptionDevice {
 
 pub fn install(selection: &TranscriptionSelection, canceled: &AtomicBool) -> Result<()> {
     let model = validate(selection)?;
+    if model.runtime.is_cloud() {
+        // A cloud model has nothing to download: its API key is the whole
+        // of its install.
+        crate::transcription::models::verify_cloud_installed(&model)?;
+        println!("{} is ready (no download needed)", model.name);
+        return Ok(());
+    }
     let downloaded = AtomicU64::new(0);
     println!("Installing {} ({})...", model.name, model.size_label());
     let path = download_with_progress(&model, canceled, &downloaded)?;
@@ -327,7 +335,7 @@ pub fn transcribe_wav_with_selection(
     selection: &TranscriptionSelection,
 ) -> Result<String> {
     let samples = read_wav_for_parakeet(path)?;
-    LocalTranscriber::load(selection)?.transcribe(&samples)
+    Transcriber::load(selection)?.transcribe(&samples)
 }
 
 pub fn read_wav_for_parakeet(path: &Path) -> Result<Vec<f32>> {
@@ -649,6 +657,16 @@ impl LocalTranscriber {
         self.out_of_memory.as_ref()
     }
 
+    /// Whether the GPU had no room for this model beside the running one.
+    pub(crate) fn gpu_full(&self) -> bool {
+        self.gpu_full
+    }
+
+    /// The device setting this model loaded for.
+    pub(crate) fn preference(&self) -> TranscriptionDevice {
+        self.preference
+    }
+
     /// Brings an idle model's weights back before audio arrives, as loading
     /// does; a model that ran recently is already warm.
     pub(crate) fn prewarm(&mut self) -> Result<()> {
@@ -896,29 +914,30 @@ impl LocalTranscriber {
 }
 
 /// The local API's own model, loaded for the selection a host asks for
-/// when the dictation engine holds another one.
+/// when the dictation engine holds another one: a local GGUF model, or
+/// Groq's hosted Whisper.
 #[derive(Default)]
 pub(crate) struct WarmLocal {
-    active: Option<LocalTranscriber>,
+    active: Option<Transcriber>,
 }
 
 impl WarmLocal {
     /// The loaded model, without switching or loading one.
-    pub(crate) fn active(&mut self) -> Option<&mut LocalTranscriber> {
+    pub(crate) fn active(&mut self) -> Option<&mut Transcriber> {
         self.active.as_mut()
     }
 
     pub(crate) fn activate(
         &mut self,
         selection: &TranscriptionSelection,
-    ) -> Result<&mut LocalTranscriber> {
+    ) -> Result<&mut Transcriber> {
         if !self
             .active
             .as_ref()
             .is_some_and(|model| model.matches_selection(selection))
         {
             self.active = None;
-            self.active = Some(LocalTranscriber::load(selection)?);
+            self.active = Some(Transcriber::load(selection)?);
         }
         Ok(self
             .active
@@ -935,7 +954,7 @@ fn check_canceled(canceled: &AtomicBool) -> Result<()> {
 }
 
 /// A model loading on a worker thread.
-type Loading = std::sync::mpsc::Receiver<std::result::Result<LocalTranscriber, String>>;
+type Loading = std::sync::mpsc::Receiver<std::result::Result<Transcriber, String>>;
 /// An in-place engine reload confirming whether it committed.
 type Reloading = std::sync::mpsc::Receiver<std::result::Result<(), String>>;
 
@@ -945,7 +964,7 @@ fn spawn_model_load(selection: TranscriptionSelection, cancel: Arc<AtomicBool>) 
         .name("hex-model-swap".into())
         .spawn(move || {
             let _ = sender.send(
-                LocalTranscriber::load_cancellable(&selection, &cancel)
+                Transcriber::load_cancellable(&selection, &cancel)
                     .map_err(|error| format!("{error:#}")),
             );
         })?;
@@ -969,7 +988,7 @@ enum SwapState {
     /// idle so it can swap in.
     Ready {
         selection: TranscriptionSelection,
-        transcriber: Box<LocalTranscriber>,
+        transcriber: Box<Transcriber>,
     },
     /// Loading beside the running model found the GPU full: waiting for the
     /// listener to go idle so the engine can drop its model and reload
@@ -1027,7 +1046,7 @@ impl ModelSwap {
             SwapState::Ready {
                 selection,
                 transcriber,
-            } => (selection, transcriber.preference),
+            } => (selection, transcriber.preference()),
             SwapState::NeedsReload { selection, device } => (selection, *device),
             SwapState::Reloading {
                 wanted,
@@ -1044,11 +1063,7 @@ impl ModelSwap {
     /// A model the host loaded for `selection` (Linux prepares models
     /// beside the listener; Windows lets the listener load them).
     #[cfg_attr(target_os = "windows", allow(dead_code))]
-    pub(crate) fn offer(
-        &mut self,
-        selection: &TranscriptionSelection,
-        transcriber: LocalTranscriber,
-    ) {
+    pub(crate) fn offer(&mut self, selection: &TranscriptionSelection, transcriber: Transcriber) {
         if let SwapState::Loading { cancel, .. } = &self.state {
             cancel.store(true, Ordering::Release);
         }
@@ -1058,12 +1073,12 @@ impl ModelSwap {
     /// Keeps a loaded model to swap in, unless it fell back to the CPU only
     /// because the running model fills the GPU: then it is dropped, and the
     /// engine reloads the selection once its own model is gone.
-    fn place(&mut self, selection: TranscriptionSelection, transcriber: LocalTranscriber) {
-        if transcriber.gpu_full {
+    fn place(&mut self, selection: TranscriptionSelection, transcriber: Transcriber) {
+        if transcriber.gpu_full() {
             tracing::info!(
                 "the GPU has no room for the new model beside the running one; loading it in its place"
             );
-            let device = transcriber.preference;
+            let device = transcriber.preference();
             drop(transcriber);
             self.state = SwapState::NeedsReload { selection, device };
         } else {
@@ -1250,7 +1265,7 @@ impl ModelSwap {
     }
 
     /// The model to swap in now, if one is ready.
-    pub(crate) fn take_ready(&mut self) -> Option<LocalTranscriber> {
+    pub(crate) fn take_ready(&mut self) -> Option<Transcriber> {
         if !matches!(self.state, SwapState::Ready { .. }) {
             return None;
         }
@@ -1262,7 +1277,7 @@ impl ModelSwap {
             unreachable!();
         };
         self.loaded = selection;
-        self.device = transcriber.preference;
+        self.device = transcriber.preference();
         Some(*transcriber)
     }
 

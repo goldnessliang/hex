@@ -26,7 +26,7 @@ use crate::linux::input::{
 use crate::linux::paste::LinuxPaster;
 use crate::linux::rune_hud::LinuxIndicator;
 use crate::transcription::engine::{PendingTranscript, TranscriptionEngine};
-use crate::transcription::local_transcriber::LocalTranscriber;
+use crate::transcription::transcriber::Transcriber;
 
 const UPDATE_INTERVAL: Duration = Duration::from_millis(20);
 
@@ -130,7 +130,7 @@ pub(crate) enum ListenerUpdate {
     /// A model the host prepared, swapped in once no transcription is pending.
     Transcriber {
         selection: crate::transcription::models::TranscriptionSelection,
-        transcriber: Box<LocalTranscriber>,
+        transcriber: Box<Transcriber>,
     },
     /// True while the window records a shortcut: global matching stops.
     SuspendShortcuts(bool),
@@ -189,7 +189,7 @@ pub(crate) fn run(
     shutdown: &AtomicBool,
     settings: &AppSettings,
     output_settings: DictationOutput,
-    transcriber: Option<LocalTranscriber>,
+    transcriber: Option<Transcriber>,
     hotkey_status: HotkeyStatus,
     commands: CommandQueue,
     dictations: DictationQueue,
@@ -203,7 +203,7 @@ pub(crate) fn run(
     let transcriber = match transcriber {
         Some(transcriber) => Some(transcriber),
         None if crate::labs::unload_idle().is_some() => None,
-        None => Some(LocalTranscriber::load(
+        None => Some(Transcriber::load(
             &crate::transcription::custom_models::runnable(&settings.transcription),
         )?),
     };

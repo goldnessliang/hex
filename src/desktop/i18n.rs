@@ -19,6 +19,7 @@ mod clock;
 mod confirm_cancel;
 mod failures;
 mod french;
+mod groq;
 mod history;
 mod hud_height;
 mod hungarian;
@@ -423,6 +424,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(shortcut_paste::TRANSLATIONS)
         .chain(last_session::TRANSLATIONS)
         .chain(speaker_names::TRANSLATIONS)
+        .chain(groq::TRANSLATIONS)
         .chain(style::TRANSLATIONS)
         .chain(signature::TRANSLATIONS)
         .chain(clipboard_phrase::TRANSLATIONS)

@@ -84,11 +84,20 @@ pub enum ModelRuntime {
     /// A GGUF file: the catalog's pinned artifact, or an import's own.
     Gguf(Cow<'static, GgufArtifact>),
     AppleSpeech,
+    /// Groq's hosted Whisper: the clip is sent to Groq and transcribed there,
+    /// so this computer holds no weights.
+    Groq,
 }
 
 impl ModelRuntime {
     pub fn is_gguf(&self) -> bool {
         matches!(self, Self::Gguf(_))
+    }
+
+    /// A model that runs in the cloud: the clip leaves this computer, and
+    /// this computer holds no weights for it.
+    pub fn is_cloud(&self) -> bool {
+        matches!(self, Self::Groq)
     }
 }
 
@@ -138,6 +147,9 @@ impl ModelDefinition {
     pub(crate) fn available_where(&self, k_quants: bool) -> bool {
         match (&self.runtime, self.id) {
             (ModelRuntime::AppleSpeech, _) => false,
+            // Groq's hosted Whisper is a Labs feature: off, the model is not
+            // offered at all.
+            (ModelRuntime::Groq, _) => crate::labs::groq_cloud_transcription(),
             (ModelRuntime::Gguf(_), TranscriptionModelId::Custom(id)) => {
                 super::custom_models::usable(id)
                     && (!super::custom_models::uses_k_quants(id) || k_quants)
@@ -159,7 +171,12 @@ impl ModelDefinition {
 
     pub fn runtime_language<'a>(&self, language: &'a str) -> &'a str {
         match self.id {
-            TranscriptionModelId::WhisperLargeV3Turbo if language == "fil" => "tl",
+            TranscriptionModelId::WhisperLargeV3Turbo
+            | TranscriptionModelId::GroqWhisperLargeV3Turbo
+                if language == "fil" =>
+            {
+                "tl"
+            }
             // Its prompt and advertised languages are locales: `de-DE`.
             TranscriptionModelId::Nemotron35Asr => NEMOTRON_3_5_LOCALES
                 .iter()
@@ -222,6 +239,7 @@ impl ModelDefinition {
     pub fn size_label(&self) -> String {
         match &self.runtime {
             ModelRuntime::AppleSpeech => "Managed".into(),
+            ModelRuntime::Groq => "Cloud".into(),
             ModelRuntime::Gguf(artifact) if artifact.bytes >= 1_000_000_000 => {
                 format!("{:.1} GB", artifact.bytes as f64 / 1_000_000_000.0)
             }
@@ -237,6 +255,9 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
+            // Groq's Whisper reads the terms as its context prompt, as a
+            // local Whisper does.
+            ModelRuntime::Groq => VocabularyUse::Prompt,
             ModelRuntime::AppleSpeech => VocabularyUse::None,
         }
     }
@@ -251,6 +272,8 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 crate::dictation::vocabulary::terms_read(entries, artifact.architecture)
             }
+            // Groq's Whisper prompt holds as many terms as a local Whisper's.
+            ModelRuntime::Groq => crate::dictation::vocabulary::terms_read(entries, "whisper"),
             _ => 0,
         }
     }
@@ -262,7 +285,7 @@ impl ModelDefinition {
     pub fn download_bytes(&self) -> Option<u64> {
         match &self.runtime {
             ModelRuntime::Gguf(artifact) => Some(artifact.bytes),
-            ModelRuntime::AppleSpeech => None,
+            ModelRuntime::AppleSpeech | ModelRuntime::Groq => None,
         }
     }
 }
@@ -564,5 +587,18 @@ pub const MODELS: &[ModelDefinition] = &[
         languages: languages(&["*"]),
         accepts_language_hint: true,
         supports_language_detection: false,
+    },
+    ModelDefinition {
+        id: TranscriptionModelId::GroqWhisperLargeV3Turbo,
+        name: text("Groq Whisper Large v3 Turbo"),
+        // The time is Groq's, not this computer's: it runs the model at
+        // 216x real time, and the wait is the round trip.
+        realtime: "Cloud",
+        word_error_rate: None,
+        streams: false,
+        runtime: ModelRuntime::Groq,
+        languages: languages(&["*"]),
+        accepts_language_hint: true,
+        supports_language_detection: true,
     },
 ];

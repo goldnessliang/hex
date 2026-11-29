@@ -882,6 +882,42 @@ plays. Checks: `a_plan_moves_to_the_other_model_and_back`,
 Proof limits: no physical shortcut press on any OS, and no model switched while
 a real capture records.
 
+### Cloud Transcription (Labs, every OS)
+
+With Labs › Groq cloud transcription on (`labs.groq_cloud_transcription`, off by
+default), the speech-model picker offers Groq's hosted Whisper large-v3-turbo
+beside the local ones, and the dictation clip leaves this computer: Hex sends
+it to Groq and waits for the answer. This computer holds no weights for it, so
+the model costs no RAM here and the wait is the round trip rather than the
+time to load and run a local model.
+
+```text
+Capture ends -> the whole clip as one 16 kHz mono WAV request
+  -> POST https://api.groq.com/openai/v1/audio/transcriptions
+     ├── model=whisper-large-v3-turbo, response_format=json
+     ├── language=<the saved language>, when it is not Auto
+     ├── prompt=<the vocabulary>, as Whisper's context
+     └── file=audio.wav, streamed as the body is read (never a second copy)
+  -> Groq's answer -> the text -> the same processing and paste as any model
+```
+
+The API key comes from `$GROQ_API_KEY`, or from an owner-only `groq.key` file
+in Hex's support folder. It is never written to `settings.json`, never logged,
+and never leaves this computer except in the request's `Authorization` header.
+Without a key the model reads as not installed, and the picker says the audio
+leaves this computer on its row. Nothing about the audio is stored: Hex keeps
+no copy of a cloud clip, and the request never writes the audio to disk.
+
+The local API's `POST /transcriptions` and the meeting worker use the same
+model and the same request: a timed request answers with Groq's own segment
+times, and a word request is refused (422), as for a model that gives no word
+times. A meeting shares the engine's model, so no second copy loads.
+
+See [labs.md](labs.md) for the lab's card, the toggle's refusal while the model
+is in use, the fallback, the source in `hex model list`, and the checks. Not
+observed: a live request to Groq, a Groq answer in a window, and the row on a
+real screen.
+
 ### Second Dictation Shortcut (Labs, every OS)
 
 Another optional dictation shortcut, for a keyboard whose main shortcut key is

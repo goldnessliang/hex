@@ -87,11 +87,11 @@ impl ModelSlot {
         match self {
             Self::Loaded(model) => {
                 #[cfg(not(target_os = "macos"))]
-                let backend = Some(model.backend().clone());
+                let backend = model.backend().cloned();
                 #[cfg(target_os = "macos")]
                 let backend = None;
                 HeldState::Loaded {
-                    selection: model.gguf_selection().cloned(),
+                    selection: model.selection().cloned(),
                     backend,
                     streams: model.stream_options().is_some(),
                 }

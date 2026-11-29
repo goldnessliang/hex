@@ -243,6 +243,7 @@ define_features! {
     ConfirmLongCancels => labs(confirm_long_cancels), "confirm-long-cancels", Dictation, Everyone, EVERY, 20261125;
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
     MeetingSpeakerNames => labs(meeting_speaker_names), "speaker-names", Meetings, Everyone, MACOS, 20261127;
+    GroqCloudTranscription => labs(groq_cloud_transcription), "groq-cloud-transcription", Models, Everyone, EVERY, 20261127;
 }
 
 impl Feature {
@@ -315,15 +316,29 @@ impl Feature {
         }
     }
 
-    /// Why turning this feature off is refused now: Parakeet Ultra stays on
-    /// while it is the dictation model, until a switch to another succeeds.
+    /// Why turning this feature off is refused now: a Labs-gated model stays
+    /// on while it is the dictation model, until a switch to another
+    /// succeeds.
     pub fn off_refusal(self, settings: &AppSettings) -> Option<&'static str> {
-        (self == Self::ParakeetUltra
-            && settings.transcription.model
-                == crate::transcription::models::TranscriptionModelId::ParakeetUltra)
-            .then_some(
-                "Parakeet Ultra is the dictation model; choose another model before turning it off",
-            )
+        let model = settings.transcription.model;
+        match self {
+            Self::ParakeetUltra
+                if model == crate::transcription::models::TranscriptionModelId::ParakeetUltra =>
+            {
+                Some(
+                    "Parakeet Ultra is the dictation model; choose another model before turning it off",
+                )
+            }
+            Self::GroqCloudTranscription
+                if model
+                    == crate::transcription::models::TranscriptionModelId::GroqWhisperLargeV3Turbo =>
+            {
+                Some(
+                    "Groq cloud transcription is the dictation model; choose another model before turning it off",
+                )
+            }
+            _ => None,
+        }
     }
 
     pub fn set(self, settings: &mut AppSettings, on: bool) {
