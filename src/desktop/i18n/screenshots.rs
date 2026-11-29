@@ -128,6 +128,7 @@ pub(super) fn entries(
             super::shortcut_paste::TURKISH,
             super::last_session::TURKISH,
             super::speaker_names::TURKISH,
+            super::groq::TURKISH,
             super::model_switch::TURKISH,
             super::confirm_cancel::TURKISH,
         ],
