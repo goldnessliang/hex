@@ -1231,7 +1231,7 @@ impl Pump {
                 match state {
                     DeveloperHudState::Reset => {}
                     DeveloperHudState::Recording => {
-                        indicator.handle(DictationIndicatorEvent::Started);
+                        indicator.handle(DictationIndicatorEvent::Started { cloud: false });
                         indicator.handle(DictationIndicatorEvent::Meter {
                             average: 0.08,
                             peak: 0.42,

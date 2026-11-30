@@ -147,7 +147,7 @@ impl LedModel {
                 self.capture = CaptureState::Idle;
                 self.jobs.clear();
             }
-            DictationIndicatorEvent::Started => self.capture = CaptureState::Waiting,
+            DictationIndicatorEvent::Started { .. } => self.capture = CaptureState::Waiting,
             // The first audio proves the microphone is delivering; a Meter
             // with no capture started must turn nothing on.
             DictationIndicatorEvent::Meter { .. } => {
@@ -390,7 +390,7 @@ mod tests {
         let mut model = LedModel::default();
         assert_eq!(model.pattern(false), LedPattern::Off);
 
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         assert_eq!(
             model.pattern(false),
             LedPattern::Off,
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn the_light_waits_for_the_captures_first_audio() {
         let mut model = LedModel::default();
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         assert_eq!(model.pattern(false), LedPattern::Off);
         assert_eq!(model.pattern(true), LedPattern::Off);
 
@@ -446,7 +446,7 @@ mod tests {
         ] {
             let submitted = matches!(&event, DictationIndicatorEvent::Submitted { .. });
             let mut model = LedModel::default();
-            model.handle(DictationIndicatorEvent::Started);
+            model.handle(DictationIndicatorEvent::Started { cloud: false });
             model.handle(event.clone());
             model.handle(DictationIndicatorEvent::Meter {
                 average: 0.1,
@@ -465,7 +465,7 @@ mod tests {
     fn a_waiting_capture_keeps_earlier_jobs_blinking() {
         let mut model = LedModel::default();
         model.handle(DictationIndicatorEvent::Submitted { job_id: 7 });
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         assert_eq!(
             model.pattern(false),
             LedPattern::Blink,
@@ -484,7 +484,7 @@ mod tests {
     #[test]
     fn the_slow_blink_setting_only_changes_the_recording_light() {
         let mut model = LedModel::default();
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         model.handle(DictationIndicatorEvent::Meter {
             average: 0.1,
             peak: 0.2,
@@ -510,7 +510,7 @@ mod tests {
     #[test]
     fn the_light_waits_for_every_accepted_job() {
         let mut model = LedModel::default();
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         model.handle(DictationIndicatorEvent::Submitted { job_id: 1 });
         model.handle(DictationIndicatorEvent::Submitted { job_id: 2 });
         model.handle(DictationIndicatorEvent::JobCompleted { job_id: 1 });
@@ -525,11 +525,11 @@ mod tests {
     #[test]
     fn an_older_jobs_stage_event_never_interrupts_a_newer_capture() {
         let mut model = LedModel::default();
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         model.handle(DictationIndicatorEvent::Submitted { job_id: 1 });
         assert_eq!(model.pattern(false), LedPattern::Blink);
 
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         model.handle(DictationIndicatorEvent::Meter {
             average: 0.1,
             peak: 0.2,
@@ -554,7 +554,7 @@ mod tests {
         model.handle(DictationIndicatorEvent::Processing { job_id: 42 });
         assert_eq!(model.pattern(false), LedPattern::Off);
 
-        model.handle(DictationIndicatorEvent::Started);
+        model.handle(DictationIndicatorEvent::Started { cloud: false });
         model.handle(DictationIndicatorEvent::Meter {
             average: 0.1,
             peak: 0.2,
@@ -571,7 +571,7 @@ mod tests {
             DictationIndicatorEvent::Failed { message: None },
         ] {
             let mut model = LedModel::default();
-            model.handle(DictationIndicatorEvent::Started);
+            model.handle(DictationIndicatorEvent::Started { cloud: false });
             model.handle(DictationIndicatorEvent::Meter {
                 average: 0.1,
                 peak: 0.2,

@@ -11,6 +11,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Send dictation audio to Groq's hosted Whisper model instead of running speech recognition on this computer", ["Wysyła dźwięk dyktowania do modelu Whisper hostowanego przez Groq, zamiast rozpoznawać mowę na tym komputerze", "将听写音频发送到 Groq 托管的 Whisper 模型，而不是在这台电脑上运行语音识别", "音声入力の音声をこのコンピューターではなく、Groq がホストする Whisper モデルに送ります", "Sendet Diktier-Audio an Groqs gehostetes Whisper-Modell, statt die Spracherkennung auf diesem Computer auszuführen", "Envía el audio del dictado al modelo Whisper alojado por Groq en lugar de ejecutar el reconocimiento de voz en este ordenador", "Надсилає аудіо диктування на модель Whisper, розміщену в Groq, замість розпізнавання мовлення на цьому комп'ютері"]),
     ("Cloud", ["Chmura", "云端", "クラウド", "Cloud", "Nube", "Хмара"]),
     ("Groq's hosted Whisper. Your audio leaves this computer", ["Whisper w chmurze Groq. Twój dźwięk opuszcza ten komputer", "Groq 托管的 Whisper。你的音频会离开这台电脑", "Groq がホストする Whisper。音声はこのコンピューターから送られます", "Groqs gehostetes Whisper. Dein Audio verlässt diesen Computer", "El Whisper alojado por Groq. Tu audio sale de este ordenador", "Whisper, розміщений у Groq. Ваше аудіо залишає цей комп'ютер"]),
+    ("Recording in the cloud", ["Nagrywanie w chmurze", "正在云端录音", "クラウドで録音中", "Aufnahme in der Cloud", "Grabando en la nube", "Запис у хмарі"]),
+    ("Transcribing in the cloud", ["Transkrypcja w chmurze", "正在云端转写", "クラウドで文字起こし中", "Transkription in der Cloud", "Transcribiendo en la nube", "Розпізнавання у хмарі"]),
 ];
 
 pub(super) const FRENCH: &[(&str, &str)] = &[
@@ -27,6 +29,8 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
         "Groq's hosted Whisper. Your audio leaves this computer",
         "Le Whisper hébergé par Groq. Votre audio quitte cet ordinateur",
     ),
+    ("Recording in the cloud", "Enregistrement dans le cloud"),
+    ("Transcribing in the cloud", "Transcription dans le cloud"),
 ];
 
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
@@ -40,6 +44,8 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
         "Groq's hosted Whisper. Your audio leaves this computer",
         "O Whisper hospedado pela Groq. O seu áudio sai deste computador",
     ),
+    ("Recording in the cloud", "Gravando na nuvem"),
+    ("Transcribing in the cloud", "Transcrevendo na nuvem"),
 ];
 
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
@@ -53,6 +59,8 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
         "Groq's hosted Whisper. Your audio leaves this computer",
         "Whisper, размещённый в Groq. Ваше аудио покидает этот компьютер",
     ),
+    ("Recording in the cloud", "Запись в облаке"),
+    ("Transcribing in the cloud", "Распознавание в облаке"),
 ];
 
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
@@ -66,6 +74,8 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
         "Groq's hosted Whisper. Your audio leaves this computer",
         "A Groq által hosztolt Whisper. A hangod elhagyja ezt a számítógépet",
     ),
+    ("Recording in the cloud", "Felvétel a felhőben"),
+    ("Transcribing in the cloud", "Átírás a felhőben"),
 ];
 
 pub(super) const TURKISH: &[(&str, &str)] = &[
@@ -79,4 +89,6 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
         "Groq's hosted Whisper. Your audio leaves this computer",
         "Groq'un barındırdığı Whisper. Sesiniz bu bilgisayardan ayrılır",
     ),
+    ("Recording in the cloud", "Bulutta kaydediliyor"),
+    ("Transcribing in the cloud", "Bulutta yazıya dökülüyor"),
 ];

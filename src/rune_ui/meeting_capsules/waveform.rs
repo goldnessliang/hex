@@ -76,7 +76,7 @@ impl Listening {
             ..Tuning::default()
         };
         let mut model = IndicatorModel::new(tuning, now);
-        model.handle(Event::Started, now, true);
+        model.handle(Event::Started { cloud: false }, now, true);
         Self {
             model,
             drawn: None,

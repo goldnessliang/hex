@@ -83,6 +83,9 @@ pub struct Pose {
     pub softness: f32,
     pub cool: f32,
     pub fail: f32,
+    /// 1 while the capture's audio leaves this computer for a cloud model,
+    /// else 0: the mark that says the audio is not staying here.
+    pub cloud: f32,
     pub glow: f32,
     pub grid: f32,
     pub live: f32,
@@ -423,6 +426,10 @@ pub struct Scope {
     softness: Spring,
     cool: Spring,
     fail: Spring,
+    /// The capture's audio leaving this computer, 0 to 1.
+    cloud: Spring,
+    /// Whether the capture being shown sends its audio to a cloud model.
+    cloud_capture: bool,
 }
 
 impl Scope {
@@ -464,6 +471,8 @@ impl Scope {
             softness: Spring::at(HIDDEN_SOFTNESS),
             cool: Spring::at(0.0),
             fail: Spring::at(0.0),
+            cloud: Spring::at(0.0),
+            cloud_capture: false,
         };
         scope.resize();
         scope
@@ -487,6 +496,13 @@ impl Scope {
         self.hold = Hold::Middle;
         self.shift = 0.0;
         self.resize();
+    }
+
+    /// Marks the capture as one whose audio leaves this computer: the HUD
+    /// shows it in the cloud's colour, so the person can see that their
+    /// words are on their way to a server.
+    pub fn set_cloud(&mut self, cloud: bool) {
+        self.cloud_capture = cloud;
     }
 
     /// Spreads the same field over `room` pt, holding its `hold` end where
@@ -600,6 +616,7 @@ impl Scope {
             softness: self.softness.x.clamp(0.0, HIDDEN_SOFTNESS),
             cool: self.cool.x.clamp(0.0, 1.0),
             fail: self.fail.x.clamp(0.0, 1.0),
+            cloud: self.cloud.x.clamp(0.0, 1.0),
             glow: (self.traces[0].glow + self.traces[1].glow) / 2.0 * self.tuning.glow,
             grid: self.grid,
             live: self.live,
@@ -695,6 +712,15 @@ impl Scope {
         } else {
             0.0
         };
+        // The mark lasts as long as the capture that sends its audio away:
+        // while it is recorded, and while the clip is on its way to the
+        // cloud.
+        let cloud =
+            if self.cloud_capture && matches!(self.stage, Stage::Recording | Stage::Processing) {
+                1.0
+            } else {
+                0.0
+            };
         let shown = if frame.visible { 1.0 } else { 0.0 };
         let fade = Spec::new(tuning.transition, 0.0);
         let bouncy = Spec::new(tuning.transition, tuning.bounce);
@@ -705,6 +731,7 @@ impl Scope {
             self.opacity.step_to(shown, REDUCED_FADE, h);
             self.cool.step_to(cool, REDUCED_FADE, h);
             self.fail.step_to(fail, REDUCED_FADE, h);
+            self.cloud.step_to(cloud, REDUCED_FADE, h);
         } else {
             self.width.step_to(width, bouncy, h);
             self.opacity.step_to(shown, fade, h);
@@ -714,6 +741,7 @@ impl Scope {
                 .step_to(if frame.visible { 0.0 } else { HIDDEN_SOFTNESS }, fade, h);
             self.cool.step_to(cool, fade, h);
             self.fail.step_to(fail, fade, h);
+            self.cloud.step_to(cloud, fade, h);
         }
 
         self.elapsed += h;
@@ -1004,7 +1032,8 @@ fn saturate(color: [f32; 3], amount: f32) -> [f32; 3] {
 }
 
 /// Warm pearl while recording, cooling to agent blue while processing, and
-/// coral on failure.
+/// coral on failure. A capture whose audio leaves this computer is violet
+/// throughout, so the mark never goes away while the words are on their way.
 pub fn palette(dark: bool, pose: &Pose, saturation: f32) -> Palette {
     let (you, you_core, agent, agent_core, coral, coral_core) = if dark {
         (
@@ -1025,8 +1054,25 @@ pub fn palette(dark: bool, pose: &Pose, saturation: f32) -> Palette {
             [0.7, 0.18, 0.13],
         )
     };
-    let base = mix3(mix3(you, agent, pose.cool), coral, pose.fail);
-    let core = mix3(mix3(you_core, agent_core, pose.cool), coral_core, pose.fail);
+    let (cloud, cloud_core) = if dark {
+        ([0.72, 0.58, 1.0], [0.91, 0.83, 1.0])
+    } else {
+        ([0.45, 0.31, 0.78], [0.31, 0.20, 0.60])
+    };
+    let base = mix3(
+        mix3(mix3(you, agent, pose.cool), cloud, pose.cloud),
+        coral,
+        pose.fail,
+    );
+    let core = mix3(
+        mix3(
+            mix3(you_core, agent_core, pose.cool),
+            cloud_core,
+            pose.cloud,
+        ),
+        coral_core,
+        pose.fail,
+    );
     let (plate, rim, shadow) = if dark {
         (
             [17.0 / 255.0, 17.0 / 255.0, 20.0 / 255.0, 0.94],
@@ -1130,6 +1176,48 @@ mod tests {
         let pose = scope.pose();
         assert!(pose.cool > 0.99);
         assert!((pose.width - 76.0).abs() < 1.0);
+    }
+
+    /// The cloud's mark: a capture whose audio leaves this computer is
+    /// violet while it records and while its clip is on the way, and the
+    /// mark is gone once the answer has landed.
+    #[test]
+    fn a_cloud_capture_is_marked_while_its_audio_leaves() {
+        let mut scope = Scope::new(fixed());
+        scope.set_cloud(true);
+        run(&mut scope, 1.0, recording(0.5));
+        let pose = scope.pose();
+        assert!(pose.cloud > 0.99, "cloud {}", pose.cloud);
+        // The plate is the cloud's violet, not the warm pearl of a local
+        // capture.
+        let marked = palette(true, &pose, 1.0);
+        let mut local = Scope::new(fixed());
+        run(&mut local, 1.0, recording(0.5));
+        let unmarked = palette(true, &local.pose(), 1.0);
+        assert!(marked.base[2] > unmarked.base[2], "the mark is violet");
+        assert!(marked.base[0] < unmarked.base[0], "the mark is violet");
+        // The clip is on its way while the answer is made.
+        run(&mut scope, 1.0, processing());
+        assert!(scope.pose().cloud > 0.99, "cloud {}", scope.pose().cloud);
+        // The answer has landed: the audio is no longer travelling.
+        run(
+            &mut scope,
+            0.5,
+            Frame {
+                stage: Stage::Done,
+                ..processing()
+            },
+        );
+        assert!(scope.pose().cloud < 0.01, "cloud {}", scope.pose().cloud);
+    }
+
+    /// A local capture is never marked: the mark means the audio leaves.
+    #[test]
+    fn a_local_capture_is_not_marked() {
+        let mut scope = Scope::new(fixed());
+        scope.set_cloud(false);
+        run(&mut scope, 1.0, recording(0.5));
+        assert!(scope.pose().cloud < 0.01, "cloud {}", scope.pose().cloud);
     }
 
     #[test]

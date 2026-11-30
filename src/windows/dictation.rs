@@ -723,7 +723,9 @@ pub fn run(
                         crate::feedback::prepare();
                     }
                     if let Some(indicator) = &indicator {
-                        indicator.send(crate::rune_hud::HudEvent::Started);
+                        indicator.send(crate::rune_hud::HudEvent::Started {
+                            cloud: crate::dictation::indicator::cloud_capture(),
+                        });
                     }
                     events.dictation(DictationPhase::Started, "")?;
                     emit_state(&mut events, VoiceState::Dictating, &device_label)?;
@@ -1247,7 +1249,9 @@ fn start_service_capture(
     }
     suppressor.suppress();
     if let Some(indicator) = indicator {
-        indicator.send(crate::rune_hud::HudEvent::Started);
+        indicator.send(crate::rune_hud::HudEvent::Started {
+            cloud: crate::dictation::indicator::cloud_capture(),
+        });
     }
     true
 }

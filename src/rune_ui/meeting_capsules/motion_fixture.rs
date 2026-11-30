@@ -43,7 +43,7 @@ fn recording_motion_frames() {
         };
         let start = Instant::now();
         let mut hud = IndicatorModel::new(Tuning::default(), start);
-        hud.handle(Event::Started, start, false);
+        hud.handle(Event::Started { cloud: false }, start, false);
         rt.state.waveform = Some(Box::new(waveform::Listening::new(start)));
         let mut ink = waveform::Ink::default();
         let hud_painter = Painter::new(&gpu.device, offscreen::format());

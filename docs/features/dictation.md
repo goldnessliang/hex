@@ -908,6 +908,22 @@ Without a key the model reads as not installed, and the picker says the audio
 leaves this computer on its row. Nothing about the audio is stored: Hex keeps
 no copy of a cloud clip, and the request never writes the audio to disk.
 
+While the capture records, the HUD shows the cloud's mark — the plate is
+violet, and the notch indicator's mic dot is violet too — and the HUD's
+accessible status says "Recording in the cloud" instead of "Recording". The
+mark lasts until the clip has been answered, so the words are never on their
+way without the sign that says so.
+
+A cloud model that cannot answer — no key, no network, Groq's service down —
+falls back to the local model that is already installed: the local model this
+person used before the cloud one, when it is still installed, otherwise a
+local model Settings recommends for the same language. The fallback is loaded
+for that one request and then dropped, so it costs no RAM while the cloud
+model answers; the cloud model stays the primary one and is tried again on
+the next dictation. Nothing is downloaded for the fallback: a model that had
+to be fetched would take longer than the request that failed. When no local
+model is installed at all, the cloud failure is reported as it is.
+
 The local API's `POST /transcriptions` and the meeting worker use the same
 model and the same request: a timed request answers with Groq's own segment
 times, and a word request is refused (422), as for a model that gives no word

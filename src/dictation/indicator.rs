@@ -33,7 +33,11 @@ pub enum DictationIndicatorEvent {
     /// HUD Lab: Dot scope follows a synthetic voice instead of the meter
     /// until the next `Reset`.
     DemoVoice,
-    Started,
+    Started {
+        /// Whether the capture sends its audio to a cloud model: the HUD
+        /// marks that the audio leaves this computer.
+        cloud: bool,
+    },
     Meter {
         average: f32,
         // Dot scope follows `average`; the window's meters read
@@ -96,6 +100,14 @@ impl DictationIndicatorEvent {
             peak,
         })
     }
+}
+
+/// Whether the capture that starts now sends its audio to a cloud model:
+/// the HUD marks that the audio leaves this computer, so the person can see
+/// it while they speak.
+pub fn cloud_capture() -> bool {
+    let (_, selection) = crate::app_settings::transcription_selection();
+    crate::transcription::fallback::is_cloud(&selection)
 }
 
 #[cfg(target_os = "macos")]
@@ -161,10 +173,18 @@ impl HudState {
         }
     }
 
-    fn status(&self) -> Option<&'static str> {
+    fn status(&self, cloud: bool) -> Option<&'static str> {
         match self {
-            Self::Recording { .. } => Some("Recording"),
-            Self::Transcribing { .. } => Some("Transcribing"),
+            Self::Recording { .. } => Some(if cloud {
+                "Recording in the cloud"
+            } else {
+                "Recording"
+            }),
+            Self::Transcribing { .. } => Some(if cloud {
+                "Transcribing in the cloud"
+            } else {
+                "Transcribing"
+            }),
             Self::Failed { .. } => Some("Failed"),
             Self::Hidden | Self::Completed { .. } => None,
         }
@@ -242,6 +262,9 @@ pub struct IndicatorModel {
     loudness: f32,
     /// HUD Lab's synthetic voice and how far into it Dot scope is.
     demo_voice: Option<f32>,
+    /// Whether the capture that is live sends its audio to a cloud model,
+    /// so the HUD marks that the audio leaves this computer.
+    cloud: bool,
     /// Since an event, until a step finds everything settled out of sight.
     active: bool,
 }
@@ -256,6 +279,7 @@ impl IndicatorModel {
             island: None,
             loudness: SILENT,
             demo_voice: None,
+            cloud: false,
             active: false,
         }
     }
@@ -282,9 +306,10 @@ impl IndicatorModel {
 
     /// What the HUD says to assistive technology: Recording, Transcribing,
     /// or Failed, in English (callers translate it); `None` while nothing
-    /// shows or the HUD fades out.
+    /// shows or the HUD fades out. A capture whose audio leaves this
+    /// computer says so.
     pub fn status(&self) -> Option<&'static str> {
-        self.state.status()
+        self.state.status(self.cloud)
     }
 
     /// Dot scope's tuning, as set.
@@ -332,6 +357,7 @@ impl IndicatorModel {
                 self.state = HudState::Hidden;
                 self.loudness = SILENT;
                 self.demo_voice = None;
+                self.cloud = false;
             }
             DictationIndicatorEvent::ConfigureDotScope(tuning) => {
                 self.tuning = tuning;
@@ -340,13 +366,14 @@ impl IndicatorModel {
             DictationIndicatorEvent::DemoVoice => {
                 self.demo_voice = Some(0.0);
             }
-            DictationIndicatorEvent::Started => {
+            DictationIndicatorEvent::Started { cloud } => {
                 // HUD Lab and the playground send `DemoVoice` after this.
                 self.demo_voice = None;
                 let jobs = self.state.take_jobs();
                 self.state = HudState::Recording { jobs };
                 self.loudness = SILENT;
                 self.stage = Stage::Recording;
+                self.cloud = cloud;
                 self.scope.restart(reduce);
             }
             DictationIndicatorEvent::Meter { average, .. } => {
@@ -391,6 +418,8 @@ impl IndicatorModel {
                 } else {
                     HudState::Hidden
                 };
+                // The capture is over: its audio is no longer on its way.
+                self.cloud = false;
             }
         }
     }
@@ -409,6 +438,8 @@ impl IndicatorModel {
                     JobOutcome::Cancelled => HudState::Hidden,
                     JobOutcome::Failed => HudState::Failed { started: now },
                 };
+                // The job is over: its audio is no longer on its way.
+                self.cloud = false;
             }
             HudState::Hidden | HudState::Completed { .. } | HudState::Failed { .. } => {}
         }
@@ -448,6 +479,9 @@ impl IndicatorModel {
             }
             None => self.loudness,
         };
+        // The scope is told after any restart, so the mark survives the
+        // capture's first frame.
+        self.scope.set_cloud(self.cloud);
         self.scope.advance(
             dt,
             dot_scope::Frame {
@@ -548,7 +582,11 @@ mod tests {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
         assert_eq!(model.status(), None);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         assert_eq!(model.status(), Some("Recording"));
         model.handle(
             DictationIndicatorEvent::Submitted { job_id: 1 },
@@ -565,9 +603,65 @@ mod tests {
             false,
         );
         assert_eq!(model.status(), Some("Failed"));
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         model.handle(DictationIndicatorEvent::Discarded, start, false);
         assert_eq!(model.status(), None);
+    }
+
+    /// A capture whose audio leaves this computer says so: the HUD's
+    /// accessible status names the cloud, and the mark is gone once the
+    /// capture is over.
+    #[test]
+    fn a_cloud_capture_says_so_while_it_records() {
+        let start = Instant::now();
+        let mut model = IndicatorModel::new(Tuning::default(), start);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: true },
+            start,
+            false,
+        );
+        assert_eq!(model.status(), Some("Recording in the cloud"));
+        model.handle(
+            DictationIndicatorEvent::Submitted { job_id: 1 },
+            start,
+            false,
+        );
+        assert_eq!(model.status(), Some("Transcribing in the cloud"));
+        model.handle(
+            DictationIndicatorEvent::JobCompleted { job_id: 1 },
+            start,
+            false,
+        );
+        assert_eq!(model.status(), None);
+    }
+
+    /// The mark on the plate: a cloud capture is violet, a local one is not.
+    #[test]
+    fn a_cloud_capture_marks_the_plate() {
+        let start = Instant::now();
+        let mut cloud = IndicatorModel::new(Tuning::default(), start);
+        cloud.handle(
+            DictationIndicatorEvent::Started { cloud: true },
+            start,
+            false,
+        );
+        let frames = run(&mut cloud, start, 0.0, 1.0);
+        let last = frames.last().expect("a frame");
+        assert!(last.pose.cloud > 0.99, "cloud {}", last.pose.cloud);
+
+        let mut local = IndicatorModel::new(Tuning::default(), start);
+        local.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
+        let frames = run(&mut local, start, 0.0, 1.0);
+        let last = frames.last().expect("a frame");
+        assert!(last.pose.cloud < 0.01, "cloud {}", last.pose.cloud);
     }
 
     /// Only the recording phase reports nothing but meters, so it is the only
@@ -578,7 +672,11 @@ mod tests {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
         assert!(!model.recording());
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         assert!(model.recording());
         model.handle(
             DictationIndicatorEvent::Submitted { job_id: 1 },
@@ -595,7 +693,11 @@ mod tests {
             false,
         );
         assert!(!model.recording());
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         assert!(model.recording());
         model.handle(
             DictationIndicatorEvent::Failed { message: None },
@@ -603,7 +705,11 @@ mod tests {
             false,
         );
         assert!(!model.recording());
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         model.handle(DictationIndicatorEvent::Cancelled, start, false);
         assert!(!model.recording());
         model.handle(DictationIndicatorEvent::Reset, start, false);
@@ -630,7 +736,11 @@ mod tests {
     fn a_hot_microphone_still_moves_the_scope() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         let mut levels = Vec::new();
         for n in 0..360 {
             let t = n as f32 / 60.0;
@@ -660,7 +770,11 @@ mod tests {
     fn a_dictation_records_processes_finishes_and_settles() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         model.handle(DictationIndicatorEvent::DemoVoice, start, false);
         let frames = run(&mut model, start, 0.0, 1.0);
         let frame = frames.last().unwrap();
@@ -693,7 +807,11 @@ mod tests {
     fn the_hud_leaves_with_the_pasted_text() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         run(&mut model, start, 0.0, 1.0);
         model.handle(
             DictationIndicatorEvent::Submitted { job_id: 1 },
@@ -722,7 +840,11 @@ mod tests {
     fn processing_that_ran_long_enough_finishes_at_once() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         model.handle(
             DictationIndicatorEvent::Submitted { job_id: 1 },
             at(start, 0.5),
@@ -745,7 +867,11 @@ mod tests {
             let start = Instant::now();
             let mut model = IndicatorModel::new(Tuning::default(), start);
             model.set_island(island);
-            model.handle(DictationIndicatorEvent::Started, start, false);
+            model.handle(
+                DictationIndicatorEvent::Started { cloud: false },
+                start,
+                false,
+            );
             run(&mut model, start, 0.0, 0.5);
             for event in [
                 DictationIndicatorEvent::Submitted { job_id: 1 },
@@ -783,7 +909,11 @@ mod tests {
     fn a_failure_turns_coral_and_a_cancel_just_fades() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         run(&mut model, start, 0.0, 0.5);
         model.handle(
             DictationIndicatorEvent::Failed { message: None },
@@ -795,7 +925,11 @@ mod tests {
         run(&mut model, start, 1.0, 1.5);
         assert!(!model.active());
 
-        model.handle(DictationIndicatorEvent::Started, at(start, 3.0), false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            at(start, 3.0),
+            false,
+        );
         run(&mut model, start, 3.0, 0.5);
         model.handle(DictationIndicatorEvent::Cancelled, at(start, 3.5), false);
         let cancelled = run(&mut model, start, 3.5, 1.5);
@@ -808,14 +942,22 @@ mod tests {
     fn pending_completion_cannot_replace_a_new_recording_phase() {
         let start = Instant::now();
         let mut model = IndicatorModel::new(Tuning::default(), start);
-        model.handle(DictationIndicatorEvent::Started, start, false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            start,
+            false,
+        );
         model.handle(
             DictationIndicatorEvent::Submitted { job_id: 1 },
             at(start, 0.2),
             false,
         );
         // Start a second recording while job 1 is still transcribing.
-        model.handle(DictationIndicatorEvent::Started, at(start, 0.3), false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            at(start, 0.3),
+            false,
+        );
         assert!(model.recording());
         assert_eq!(model.status(), Some("Recording"));
 
@@ -836,7 +978,11 @@ mod tests {
             at(start, 0.8),
             false,
         );
-        model.handle(DictationIndicatorEvent::Started, at(start, 0.9), false);
+        model.handle(
+            DictationIndicatorEvent::Started { cloud: false },
+            at(start, 0.9),
+            false,
+        );
         model.handle(DictationIndicatorEvent::Discarded, at(start, 1.0), false);
         assert!(!model.recording());
         assert_eq!(model.status(), Some("Transcribing"));

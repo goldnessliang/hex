@@ -108,7 +108,7 @@ pub(crate) struct HudSender {
 
 impl HudSender {
     pub(crate) fn send(&self, event: HudEvent) {
-        if matches!(&event, HudEvent::Started) {
+        if matches!(&event, HudEvent::Started { .. }) {
             self.recording.store(true, Ordering::Release);
         } else if matches!(
             &event,
@@ -121,7 +121,7 @@ impl HudSender {
             self.recording.store(false, Ordering::Release);
         }
         match &event {
-            HudEvent::Started => {
+            HudEvent::Started { .. } => {
                 crate::rune_ui::live_text::capture_started();
             }
             HudEvent::Failed {
@@ -426,13 +426,16 @@ impl Hud {
     }
 
     fn handle(&mut self, event: HudEvent) {
-        let starts = matches!(&event, HudEvent::Started);
+        let starts = matches!(&event, HudEvent::Started { .. });
         let meter = matches!(&event, HudEvent::Meter { .. });
         // A capture's start (or dot-scope change) sends the display and
         // placement to Rune again, so a placement Rune resolved wrong on
         // another screen (#873) doesn't stick.
         #[cfg(target_os = "macos")]
-        if matches!(&event, HudEvent::ConfigureDotScope(_) | HudEvent::Started) {
+        if matches!(
+            &event,
+            HudEvent::ConfigureDotScope(_) | HudEvent::Started { .. }
+        ) {
             self.clear_placement();
         }
         #[cfg(not(target_os = "macos"))]
@@ -953,13 +956,14 @@ impl DotUniforms {
             island: layout
                 .island
                 .map_or([0.0; 4], |island| island_shape(island, pose)),
-            // The ears draw glyphs, not the field: the notch's half width,
-            // the mode, the voice, and the stage's clock.
+            // The notch's ears draw glyphs, not the field: the notch's half
+            // width, the mode, the voice, and the stage's clock. The last
+            // slot of `ears` is the cloud's mark, as the shader reads it.
             field: match layout.island {
                 Some(island) if island.ears => [island.notch[0] / 2.0, 1.0, pose.level, pose.clock],
                 _ => [field_radius(layout, pose), 0.0, 0.0, 0.0],
             },
-            ears: [pose.done, pose.fail, pose.shift, 0.0],
+            ears: [pose.done, pose.fail, pose.shift, pose.cloud],
         }
     }
 }

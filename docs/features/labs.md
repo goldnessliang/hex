@@ -92,6 +92,11 @@ from `$GROQ_API_KEY` or an owner-only `groq.key` file in Hex's support folder,
 and is never written to `settings.json` or logged. A meeting shares the
 engine's cloud model, so no second copy loads.
 
+A cloud request that fails falls back to the local model that is already
+installed, so a lost network or a missing key costs a slower answer rather
+than the dictation. While the capture records, the HUD marks that the audio
+is leaving this computer.
+
 See [dictation.md](dictation.md) for the request, the answer, the local API,
 and the proof limits.
 
