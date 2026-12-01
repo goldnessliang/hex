@@ -14,12 +14,13 @@
 //! - The listener (`recognition::listen`), the meeting controller, and the
 //!   local API keep their own threads.
 //!
-//! Closing the window hides it; Quit (menu bar, ⌘Q, `hex quit`, `hex restart`
-//! and the onboarding relaunch after scheduling the new copy, or Ctrl-C) ends
-//! the loop, then stops and joins everything and ends the process with
-//! `_exit` ([`crate::desktop::process_exit`]). AppKit's own terminate
-//! (the quit Apple event, logout) does the same from its
-//! will-terminate notification.
+//! Closing the window hides it and releases its GPU surfaces; the menu bar
+//! and workers stay running, and opening it again recreates them. Quit (menu
+//! bar, ⌘Q, `hex quit`, `hex restart` and the onboarding relaunch after
+//! scheduling the new copy, or Ctrl-C) ends the loop, then stops and joins
+//! everything and ends the process with `_exit`
+//! ([`crate::desktop::process_exit`]). AppKit's own terminate (the quit Apple
+//! event, logout) does the same from its will-terminate notification.
 //!
 //! The meeting capsules (offer, call ended, ready, recording) are Rune
 //! overlays (`rune_ui::meeting_capsules`): non-activating panels fed from
@@ -498,10 +499,14 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     if let Some(error) = settings_error {
         window.update(move |ui, _| crate::rune_ui::show_error(ui, error));
     }
+    // Closing Settings gives its window and GPU surfaces back, as on Windows;
+    // the menu bar and every worker stay alive. Opening it again recreates
+    // them only when they are needed, instead of holding tens of megabytes
+    // for the whole time Hex sits in the background.
     app = if open_at_launch {
-        app.keep_running()
+        app.keep_running().release_gpu_when_closed()
     } else {
-        app.windowless()
+        app.windowless().release_gpu_when_closed()
     };
     // The menu's Join reaches the same controller path as a reminder's.
     let calendar_commands = controller_commands.clone();
@@ -1231,7 +1236,7 @@ impl Pump {
                 match state {
                     DeveloperHudState::Reset => {}
                     DeveloperHudState::Recording => {
-                        indicator.handle(DictationIndicatorEvent::Started);
+                        indicator.handle(DictationIndicatorEvent::Started { cloud: false });
                         indicator.handle(DictationIndicatorEvent::Meter {
                             average: 0.08,
                             peak: 0.42,

@@ -10,7 +10,9 @@ fn start_with_hud(
     indicator: DictationSink<'_>,
     start: impl FnOnce() -> Result<bool>,
 ) -> Result<bool> {
-    indicator.send(DictationIndicatorEvent::Started);
+    indicator.send(DictationIndicatorEvent::Started {
+        cloud: crate::dictation::indicator::cloud_capture(),
+    });
     let accepted = start()?;
     if !accepted {
         indicator.send(DictationIndicatorEvent::Discarded);
@@ -432,7 +434,10 @@ mod tests {
         };
         let accepted = start_with_hud(indicator, || {
             assert!(
-                matches!(events.try_recv(), Ok(DictationIndicatorEvent::Started)),
+                matches!(
+                    events.try_recv(),
+                    Ok(DictationIndicatorEvent::Started { cloud: false })
+                ),
                 "the HUD already heard the press"
             );
             Ok(true)
@@ -457,7 +462,7 @@ mod tests {
         assert!(!start_with_hud(indicator, || Ok(false)).unwrap());
         assert!(matches!(
             events.try_recv(),
-            Ok(DictationIndicatorEvent::Started)
+            Ok(DictationIndicatorEvent::Started { cloud: false })
         ));
         assert!(matches!(
             events.try_recv(),

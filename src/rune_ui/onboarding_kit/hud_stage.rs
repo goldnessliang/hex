@@ -59,7 +59,7 @@ impl FlowHud {
         {
             let clock = Instant::now();
             let mut model = IndicatorModel::new(Tuning::default(), clock);
-            model.handle(Event::Started, clock, reduced);
+            model.handle(Event::Started { cloud: false }, clock, reduced);
             model.handle(Event::Submitted { job_id: JOB }, clock, reduced);
             model.handle(Event::Transcribing { job_id: JOB }, clock, reduced);
             let frame = model.step(clock, 0.0, reduced);
@@ -123,7 +123,7 @@ pub(crate) fn voice_frame_at(
     }
     let clock = Instant::now();
     let mut model = IndicatorModel::new(Tuning::default(), clock);
-    model.handle(Event::Started, clock, reduce);
+    model.handle(Event::Started { cloud: false }, clock, reduce);
     let mut drawn = model.step(clock, 0.0, reduce);
 
     let idle = idle_time(idle);
@@ -252,7 +252,7 @@ impl LiveHud {
         let now = self.clock + Duration::from_secs_f64(seconds.max(0.0));
         if self.model.is_none() && (!self.finished || (held && !self.held)) {
             let mut model = IndicatorModel::new(Tuning::default(), now);
-            model.handle(Event::Started, now, reduce);
+            model.handle(Event::Started { cloud: false }, now, reduce);
             self.model = Some(model);
             self.at = now;
             self.finished = false;
@@ -267,7 +267,7 @@ impl LiveHud {
             // The waiting plate is already recording a quiet meter. Started
             // resets Dot scope's scanner, so only restart after a previous take.
             if !self.waiting {
-                model.handle(Event::Started, now, reduce);
+                model.handle(Event::Started { cloud: false }, now, reduce);
             }
             self.waiting = false;
             self.released = None;

@@ -104,6 +104,8 @@ struct DotUniforms {
     // The notch indicator's done and failed, 0 to 1, then how far right of
     // the plate's middle the dots' middle sits, pt: a field held by one end
     // keeps its dots where they are while the plate widens between columns.
+    // The last is the cloud's mark, 0 to 1: the capture's audio is leaving
+    // this computer.
     ears: vec4f,
 }
 
@@ -135,6 +137,9 @@ const SYSTEM_ORANGE: vec3f = vec3f(1.0, 0.624, 0.039);
 const SYSTEM_GREEN: vec3f = vec3f(0.188, 0.820, 0.345);
 const SYSTEM_RED: vec3f = vec3f(1.0, 0.271, 0.227);
 const LABEL: vec3f = vec3f(0.92, 0.92, 0.94);
+// The cloud's violet, as the plate's palette has it: the mark that this
+// capture's audio is leaving the computer.
+const CLOUD: vec3f = vec3f(0.72, 0.58, 1.0);
 
 fn segment(point: vec2f, a: vec2f, b: vec2f, radius: f32) -> f32 {
     let pa = point - a;
@@ -183,6 +188,9 @@ fn ears(window_point: vec2f, island_shape: f32) -> vec4f {
     let s = mix(0.72, 1.0, room);
     let aa = (0.75 / u.backing_scale + (1.0 - room) * 1.4) / s;
     let working = clamp(u.cool, 0.0, 1.0);
+    // The capture's audio leaving this computer: the mark stays on while
+    // the clip is on its way, so it is never off while the words travel.
+    let cloud = clamp(u.ears.w, 0.0, 1.0);
     let done_in = done * sstep(0.0, 0.06, clock);
     let w_fail = fail;
     let w_done = done_in * (1.0 - fail);
@@ -194,7 +202,7 @@ fn ears(window_point: vec2f, island_shape: f32) -> vec4f {
 
     // Leading: the mic, the spinner, the checkmark, or the failure.
     let lead = (window_point - vec2f(-inset, middle_y)) / s;
-    composite(&result, SYSTEM_ORANGE, w_record * coverage(mic(lead), aa));
+    composite(&result, mix(SYSTEM_ORANGE, CLOUD, cloud), w_record * coverage(mic(lead), aa));
     if (w_work > 0.001) {
         let sector = TAU / 12.0;
         let k = round(atan2(lead.x, -lead.y) / sector);
@@ -204,7 +212,7 @@ fn ears(window_point: vec2f, island_shape: f32) -> vec4f {
         let head = floor(clock * 12.0);
         let behind = (head - k) - 12.0 * floor((head - k) / 12.0);
         let shade = 0.2 + 0.8 * pow(1.0 - behind / 12.0, 1.5);
-        composite(&result, LABEL, w_work * shade * coverage(spoke, aa));
+        composite(&result, mix(LABEL, CLOUD, cloud), w_work * shade * coverage(spoke, aa));
     }
     if (w_done > 0.001) {
         let t = clamp(clock / 0.16, 0.0, 1.0);
@@ -230,7 +238,7 @@ fn ears(window_point: vec2f, island_shape: f32) -> vec4f {
         let height = 2.4 + 10.0 * heard * profile[i] * wobble * w_record;
         let bar = rounded_box(trail - vec2f((n - 2.0) * 4.0, 0.0), vec2f(1.1, height * 0.5), 1.1);
         let light = 0.3 + 0.7 * pow(0.5 + 0.5 * cos(TAU * (clock * 1.1 - n * 0.14)), 3.0);
-        let color = mix(SYSTEM_ORANGE, LABEL, working);
+        let color = mix(mix(SYSTEM_ORANGE, LABEL, working), CLOUD, cloud);
         let alpha = w_record + w_work * light;
         composite(&result, color, alpha * coverage(bar, aa));
     }

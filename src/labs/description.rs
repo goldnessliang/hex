@@ -298,6 +298,9 @@ impl Feature {
             Self::MeetingSpeakerNames => {
                 "While a meeting records a Slack huddle, Hex reads who Slack shows speaking, through Accessibility, and names their turns in the transcript as the call goes and in the saved copy. A turn is named only when one person clearly held the floor; everything else stays Them, and something said over another person can land in that person's turn. What Hex saw is kept in the meeting's folder (speakers.ndjson) and goes with it; no voice is analysed and nothing is kept across meetings (macOS)"
             }
+            Self::GroqCloudTranscription => {
+                "Offer Groq's hosted Whisper large-v3-turbo model in the speech model list; dictation audio leaves this computer"
+            }
         }
     }
 }

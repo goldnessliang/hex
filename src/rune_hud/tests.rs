@@ -52,6 +52,7 @@ fn revealed(reveal: f32) -> dot_scope::Pose {
         softness: 0.0,
         cool: 0.0,
         fail: 0.0,
+        cloud: 0.0,
         glow: 0.0,
         grid: 1.0,
         live: 0.0,
@@ -99,7 +100,7 @@ const CAPTURE_DOT_WINDOW: (f32, f32) = (320.0, 128.0);
 /// voice for 3 s, then transcribing, processing, and done.
 fn schedule(model: &mut IndicatorModel, start: Instant) -> Vec<DotFrame> {
     let mut events = vec![
-        (0.0, HudEvent::Started),
+        (0.0, HudEvent::Started { cloud: false }),
         (3.0, HudEvent::Submitted { job_id: 1 }),
         (3.6, HudEvent::Processing { job_id: 1 }),
         (4.4, HudEvent::JobCompleted { job_id: 1 }),
@@ -942,7 +943,7 @@ fn the_timer_arms_from_a_start_and_stops_when_frames_stop() {
     let mut hud = hud(true);
     hud.animating.store(true, Ordering::Release);
     // `handle(Started)` is where a start's arming reference comes from.
-    hud.handle(HudEvent::Started);
+    hud.handle(HudEvent::Started { cloud: false });
     assert!(
         hud.last_drawn.is_some_and(|at| at.elapsed() < RESHOW_AFTER),
         "the start is the first reference"
@@ -979,7 +980,7 @@ fn a_start_clears_placement_on_every_os() {
             *edge_placed = Some((IndicatorPosition::Top, TOP_OFFSET));
         }
     }
-    hud.handle(HudEvent::Started);
+    hud.handle(HudEvent::Started { cloud: false });
     #[cfg(target_os = "macos")]
     assert!(hud.placed().is_none());
     #[cfg(not(target_os = "macos"))]

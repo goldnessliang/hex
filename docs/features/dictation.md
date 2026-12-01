@@ -882,6 +882,66 @@ plays. Checks: `a_plan_moves_to_the_other_model_and_back`,
 Proof limits: no physical shortcut press on any OS, and no model switched while
 a real capture records.
 
+### Cloud Transcription (Labs, every OS)
+
+With Labs › Groq cloud transcription on (`labs.groq_cloud_transcription`, off by
+default), the speech-model picker offers Groq's hosted Whisper large-v3-turbo
+beside the local ones, and the dictation clip leaves this computer: Hex sends
+it to Groq and waits for the answer. This computer holds no weights for it, so
+the model costs no RAM here and the wait is the round trip rather than the
+time to load and run a local model.
+
+```text
+Capture ends -> the whole clip as one 16 kHz mono WAV request
+  -> POST https://api.groq.com/openai/v1/audio/transcriptions
+     ├── model=whisper-large-v3-turbo, response_format=json
+     ├── language=<the saved language>, when it is not Auto
+     ├── prompt=<the vocabulary>, as Whisper's context
+     └── file=audio.wav, streamed as the body is read (never a second copy)
+  -> Groq's answer -> the text -> the same processing and paste as any model
+```
+
+Under **Auto**, Hex sends no language hint, so one clip can mix English and
+Chinese (or any other languages Whisper knows); detection is not restarted
+between them. When the person's preferred languages include Traditional
+Chinese, Chinese in the answer is then written in Traditional characters and
+Taiwan wording, while English stays unchanged. This script choice happens
+after transcription and never constrains what Groq listens for.
+
+The API key comes from `$GROQ_API_KEY`, or from an owner-only `groq.key` file
+in Hex's support folder. It is never written to `settings.json`, never logged,
+and never leaves this computer except in the request's `Authorization` header.
+Without a key the model reads as not installed, and the picker says the audio
+leaves this computer on its row. Nothing about the audio is stored: Hex keeps
+no copy of a cloud clip, and the request never writes the audio to disk.
+
+While the capture records, the HUD shows the cloud's mark — the plate is
+violet, and the notch indicator's mic dot is violet too — and the HUD's
+accessible status says "Recording in the cloud" instead of "Recording". The
+mark lasts until the clip has been answered, so the words are never on their
+way without the sign that says so.
+
+A cloud model that cannot answer — no key, no network, Groq's service down —
+falls back to the local model that is already installed: the local model this
+person used before the cloud one, when it is still installed, otherwise a
+local model Settings recommends for the same language. The fallback is loaded
+for that one request and then dropped, so it costs no RAM while the cloud
+model answers; the cloud model stays the primary one and is tried again on
+the next dictation. Nothing is downloaded for the fallback: a model that had
+to be fetched would take longer than the request that failed. When no local
+model is installed at all, the cloud failure is reported as it is.
+
+The local API's `POST /transcriptions` and the meeting worker use the same
+model and the same request: a timed request answers with Groq's own segment
+times, and a word request is refused (422), as for a model that gives no word
+times. A meeting shares the engine's model, so no second copy loads.
+
+See [labs.md](labs.md) for the lab's card, the toggle's refusal while the model
+is in use, the fallback, the source in `hex model list`, and the checks.
+Observed on macOS: plain and timed requests to Groq and their answers through
+`hex transcribe` and the local API. Not observed: a completed dictation pasted
+into a window, or the row on a real screen.
+
 ### Second Dictation Shortcut (Labs, every OS)
 
 Another optional dictation shortcut, for a keyboard whose main shortcut key is

@@ -1407,7 +1407,7 @@ fn configure_hud(runtime: &RuntimeHandle, lab: HudLab) {
     runtime.indicator(Event::Reset);
     match lab.demo {
         HudDemo::Recording => {
-            runtime.indicator(Event::Started);
+            runtime.indicator(Event::Started { cloud: false });
             runtime.indicator(Event::DemoVoice);
         }
         HudDemo::Transcribing | HudDemo::Processing => {

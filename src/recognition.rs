@@ -274,7 +274,9 @@ pub fn listen(
         if accepted {
             release.begin();
             events.dictation(DictationPhase::Started, "")?;
-            indicator.send(DictationIndicatorEvent::Started);
+            indicator.send(DictationIndicatorEvent::Started {
+                cloud: crate::dictation::indicator::cloud_capture(),
+            });
         } else {
             hotkeys.dictation.suspend();
         }
@@ -307,7 +309,7 @@ pub fn listen(
             if capture_recording != capture_was_recording {
                 capture_was_recording = capture_recording;
                 indicator.caps_only(if capture_recording {
-                    DictationIndicatorEvent::Started
+                    DictationIndicatorEvent::Started { cloud: false }
                 } else {
                     DictationIndicatorEvent::Cancelled
                 });
@@ -2107,7 +2109,7 @@ mod tests {
             hud: None,
             caps_lock: &caps_lock,
         };
-        indicator.send(DictationIndicatorEvent::Started);
+        indicator.send(DictationIndicatorEvent::Started { cloud: false });
         assert_eq!(
             caps_lock.pattern_for_test(),
             LedPattern::Off,

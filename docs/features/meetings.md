@@ -2063,6 +2063,11 @@ While recording                                      // meetings.rolling
   -> Each chunk runs on dictation's loaded model, only while dictation is idle
      ├── No speech detected (Silero, once installed) -> empty transcript, no
      │   inference; coverage still advances
+     ├── A cloud model (Labs › Groq cloud transcription) -> each chunk is its
+     │   own request to Groq, with no local weights and no Silero gate, so
+     │   every chunk is transcribed and the chunk's audio leaves this computer
+     │   (a request that fails falls back to the installed local model, as
+     │   dictation does)
      └── A dictation request or live stream came first -> retried once idle
   -> Timed words joined word by word at a shared word near each overlap's middle
      -> sentences (punctuation or a 600 ms pause)

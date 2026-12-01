@@ -910,6 +910,17 @@ fn model_selection_where(
             ),
         ));
     }
+    if parsed == Some(TranscriptionModelId::GroqWhisperLargeV3Turbo)
+        && !crate::labs::groq_cloud_transcription()
+    {
+        return Err(ControlError::new(
+            "model-unavailable",
+            format!(
+                "`{model}` can't be used: turn on Labs › Groq cloud transcription: \
+                 hex labs on groq-cloud-transcription"
+            ),
+        ));
+    }
     // An import whose weights use the K quants runs only on macOS, with its
     // Labs toggle on.
     if let Some(TranscriptionModelId::Custom(id)) = parsed

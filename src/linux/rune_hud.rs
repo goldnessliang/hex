@@ -71,7 +71,9 @@ impl LinuxIndicator {
     /// many dictations it submitted that have not finished.
     pub(crate) fn update(&mut self, recording: bool, pending: usize) {
         if recording && !self.recording {
-            self.send(HudEvent::Started);
+            self.send(HudEvent::Started {
+                cloud: crate::dictation::indicator::cloud_capture(),
+            });
         }
         let submitted = pending > self.jobs.len();
         while pending > self.jobs.len() {

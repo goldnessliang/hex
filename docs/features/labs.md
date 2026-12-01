@@ -77,9 +77,28 @@ example, `KeyboardModelSwitching` checks input-source support and
      `MicrophoneKeyAlone`); turning on `Screenshots` clears conflicting
      capture shortcuts.
    - Turning off `ParakeetUltra` is refused while it is the active dictation
-     model.
+     model, and so is turning off `GroqCloudTranscription` while Groq's hosted
+     Whisper is the active dictation model.
    - Turning off `VoiceFilter` is refused while the macOS Hex Microphone
      driver bundle is installed (uninstall from its pane first).
+
+## Cloud Transcription
+
+`GroqCloudTranscription` (`groq-cloud-transcription`, every OS) adds Groq's
+hosted Whisper large-v3-turbo to the speech-model picker while its toggle is
+on. The model runs in Groq's cloud, so the clip leaves this computer: the
+picker says so on the row, and the Labs card says so too. The API key comes
+from `$GROQ_API_KEY` or an owner-only `groq.key` file in Hex's support folder,
+and is never written to `settings.json` or logged. A meeting shares the
+engine's cloud model, so no second copy loads.
+
+A cloud request that fails falls back to the local model that is already
+installed, so a lost network or a missing key costs a slower answer rather
+than the dictation. While the capture records, the HUD marks that the audio
+is leaving this computer.
+
+See [dictation.md](dictation.md) for the request, the answer, the local API,
+and the proof limits.
 
 ## CLI & Settings Parity
 

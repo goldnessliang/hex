@@ -17,8 +17,8 @@ use crate::desktop::events::{
 use crate::dictation::service::{DictationQueue, Effect, MICROPHONE_LOST, ServiceDictations};
 use crate::dictation::{DictationCapture, Finish, POST_RELEASE_TAIL, ReleaseWait};
 use crate::transcription::engine::{PendingTranscript, TranscriptionEngine};
-use crate::transcription::local_transcriber::LocalTranscriber;
 use crate::transcription::models::TranscriptionSelection;
+use crate::transcription::transcriber::Transcriber;
 use crate::windows::input::WindowsHotkey;
 use crate::windows::input::{HotkeyAction, WindowsHotkeyMonitor};
 use crate::windows::paste::WindowsPaster;
@@ -230,7 +230,7 @@ pub fn run(
     let transcriber = if crate::labs::unload_idle().is_some() {
         None
     } else {
-        Some(LocalTranscriber::load(selection)?)
+        Some(Transcriber::load(selection)?)
     };
     // The hook's shortcuts from the same settings, before its fields are
     // destructured below.
@@ -723,7 +723,9 @@ pub fn run(
                         crate::feedback::prepare();
                     }
                     if let Some(indicator) = &indicator {
-                        indicator.send(crate::rune_hud::HudEvent::Started);
+                        indicator.send(crate::rune_hud::HudEvent::Started {
+                            cloud: crate::dictation::indicator::cloud_capture(),
+                        });
                     }
                     events.dictation(DictationPhase::Started, "")?;
                     emit_state(&mut events, VoiceState::Dictating, &device_label)?;
@@ -1247,7 +1249,9 @@ fn start_service_capture(
     }
     suppressor.suppress();
     if let Some(indicator) = indicator {
-        indicator.send(crate::rune_hud::HudEvent::Started);
+        indicator.send(crate::rune_hud::HudEvent::Started {
+            cloud: crate::dictation::indicator::cloud_capture(),
+        });
     }
     true
 }

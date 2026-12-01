@@ -49,7 +49,9 @@ Hex                                    // macOS, Windows, Linux
 - **Speech models:** Catalog models (Parakeet, Whisper, Cohere, SenseVoice) download on
   demand through `src/net` with OS TLS, system proxy support, and resumable ranged
   downloads ([downloads.md](../downloads.md)). Users can also load local GGUF files or
-  models already in the Hugging Face cache ([own-models.md](own-models.md)).
+  models already in the Hugging Face cache ([own-models.md](own-models.md)). A Labs-gated
+  hosted model (Groq's Whisper) sends the audio off this computer
+  ([dictation.md](dictation.md)).
 - **Updates:** Managed by Hex's release-service updater
   ([plans/release-service.md](../plans/release-service.md), [releasing.md](../releasing.md)).
   Uninstall leaves user settings, models, and retained data intact.

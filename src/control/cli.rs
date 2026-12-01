@@ -745,6 +745,12 @@ fn offline_model(command: ModelCommand) -> u8 {
             let selection = selection(model, language)?;
             let model = definition(selection.model);
             let status = readiness(&model, &selection.language);
+            // A cloud model has no file here: it comes from its provider.
+            let path = if model.runtime.is_cloud() {
+                "groq".to_owned()
+            } else {
+                model_path(&model)?.display().to_string()
+            };
             println!(
                 "{}\t{}\t{}\t{}",
                 if status.installed {
@@ -758,7 +764,7 @@ fn offline_model(command: ModelCommand) -> u8 {
                     "unverified"
                 },
                 model.name,
-                model_path(&model)?.display()
+                path
             );
             Ok(())
         }
@@ -769,9 +775,8 @@ fn offline_model(command: ModelCommand) -> u8 {
             Ok(())
         }
         ModelCommand::Check { model, language } => {
-            let transcriber = crate::transcription::local_transcriber::LocalTranscriber::load(
-                &selection(model, language)?,
-            )?;
+            let transcriber =
+                crate::transcription::transcriber::Transcriber::load(&selection(model, language)?)?;
             println!("ready\t{}", transcriber.device_label());
             Ok(())
         }
