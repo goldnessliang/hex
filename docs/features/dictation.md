@@ -901,6 +901,13 @@ Capture ends -> the whole clip as one 16 kHz mono WAV request
   -> Groq's answer -> the text -> the same processing and paste as any model
 ```
 
+Under **Auto**, Hex sends no language hint, so one clip can mix English and
+Chinese (or any other languages Whisper knows); detection is not restarted
+between them. When the person's preferred languages include Traditional
+Chinese, Chinese in the answer is then written in Traditional characters and
+Taiwan wording, while English stays unchanged. This script choice happens
+after transcription and never constrains what Groq listens for.
+
 The API key comes from `$GROQ_API_KEY`, or from an owner-only `groq.key` file
 in Hex's support folder. It is never written to `settings.json`, never logged,
 and never leaves this computer except in the request's `Authorization` header.
