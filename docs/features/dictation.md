@@ -930,9 +930,10 @@ times, and a word request is refused (422), as for a model that gives no word
 times. A meeting shares the engine's model, so no second copy loads.
 
 See [labs.md](labs.md) for the lab's card, the toggle's refusal while the model
-is in use, the fallback, the source in `hex model list`, and the checks. Not
-observed: a live request to Groq, a Groq answer in a window, and the row on a
-real screen.
+is in use, the fallback, the source in `hex model list`, and the checks.
+Observed on macOS: plain and timed requests to Groq and their answers through
+`hex transcribe` and the local API. Not observed: a completed dictation pasted
+into a window, or the row on a real screen.
 
 ### Second Dictation Shortcut (Labs, every OS)
 
